@@ -1,0 +1,836 @@
+{% extends "base.html" %}
+
+{% block title %}测试结果 - {{ result.test_title }}{% endblock %}
+
+{% block content %}
+<div class="result-page">
+    <!-- 结果概览 -->
+    <div class="result-summary">
+        <div class="summary-card">
+            <div class="result-header">
+                <div class="result-icon">
+                    <i class="fas fa-award"></i>
+                </div>
+                <div class="result-title">
+                    <h1>{{ result.test_title }}</h1>
+                    <p class="test-description">{{ result.test_description }}</p>
+                </div>
+            </div>
+
+            <div class="result-content">
+                <div class="score-display">
+                    <div class="score-circle">
+                        <div class="score-value">{{ result.total_score }}</div>
+                        <div class="score-label">总分</div>
+                    </div>
+
+                    {% if result.type_name %}
+                    <div class="type-display">
+                        <span class="type-badge">{{ result.type_name }}</span>
+                        <div class="type-progress">
+                            <div class="progress-bar" style="width: {{ (result.total_score / 100) * 100 }}%"></div>
+                        </div>
+                        <p class="type-description">
+                            您的得分表明：{{ result.description }}
+                        </p>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="result-details">
+                    <div class="detail-item">
+                        <i class="fas fa-calendar-check"></i>
+                        <div>
+                            <span class="detail-label">完成时间</span>
+                            <span class="detail-value">{{ result.completed_at.strftime('%Y年%m月%d日 %H:%M') }}</span>
+                        </div>
+                    </div>
+                    <div class="detail-item">
+                        <i class="fas fa-id-card"></i>
+                        <div>
+                            <span class="detail-label">测试ID</span>
+                            <span class="detail-value">#{{ result.id }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 详细解读 -->
+    <div class="result-analysis">
+        <div class="analysis-section">
+            <h2><i class="fas fa-chart-bar"></i> 结果解读</h2>
+            <div class="analysis-content">
+                <p>{{ result.description }}</p>
+
+                {% if result.recommendation %}
+                <div class="recommendation-box">
+                    <h3><i class="fas fa-lightbulb"></i> 建议与指导</h3>
+                    <p>{{ result.recommendation }}</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- 答案回顾 -->
+        <div class="analysis-section">
+            <h2><i class="fas fa-clipboard-check"></i> 您的回答</h2>
+            <div class="answers-review">
+                {% for answer in answers %}
+                <div class="answer-item">
+                    <div class="question-number">Q{{ loop.index }}</div>
+                    <div class="answer-content">
+                        <div class="question-text">{{ answer.question_text }}</div>
+                        <div class="user-answer">
+                            <span class="answer-label">您的选择：</span>
+                            <span class="answer-value">
+                                {% if answer.option_text %}
+                                    {{ answer.option_text }}
+                                {% else %}
+                                    评分：{{ answer.scale_value }}
+                                {% endif %}
+                            </span>
+                            <span class="answer-score">(得分: {{ answer.score }})</span>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- 行动建议 -->
+    <div class="action-section">
+        <div class="action-grid">
+            <div class="action-card">
+                <div class="action-icon">
+                    <i class="fas fa-book"></i>
+                </div>
+                <h3>深入学习</h3>
+                <p>阅读更多关于该性格类型的书籍和文章</p>
+            </div>
+
+            <div class="action-card">
+                <div class="action-icon">
+                    <i class="fas fa-users"></i>
+                </div>
+                <h3>分享讨论</h3>
+                <p>与朋友分享结果，增进相互了解</p>
+            </div>
+
+            <div class="action-card">
+                <div class="action-icon">
+                    <i class="fas fa-redo"></i>
+                </div>
+                <h3>重新测试</h3>
+                <p>一段时间后重新测试，观察变化</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 分享和保存 -->
+    <div class="share-section">
+        <div class="share-options">
+            <h3><i class="fas fa-share-alt"></i> 分享结果</h3>
+            <div class="share-buttons">
+                <button class="btn-share" data-method="copy">
+                    <i class="fas fa-copy"></i> 复制链接
+                </button>
+                <button class="btn-share" data-method="print">
+                    <i class="fas fa-print"></i> 打印结果
+                </button>
+                <button class="btn-share" data-method="download">
+                    <i class="fas fa-download"></i> 保存图片
+                </button>
+            </div>
+
+            <div class="test-again">
+                <a href="{{ url_for('take_test', test_id=result.test_id) }}" class="btn btn-primary retake-btn">
+                    <i class="fas fa-redo"></i> 重新测试
+                </a>
+                <a href="{{ url_for('index') }}" class="btn btn-outline">
+                    <i class="fas fa-home"></i> 返回首页
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// 动画样式
+const animationStyle = document.createElement('style');
+animationStyle.textContent = `
+    @keyframes slideInRight {
+        from {
+            transform: translateX(100%);
+            opacity: 0;
+        }
+        to {
+            transform: translateX(0);
+            opacity: 1;
+        }
+    }
+
+    @keyframes slideOutRight {
+        from {
+            transform: translateX(0);
+            opacity: 1;
+        }
+        to {
+            transform: translateX(100%);
+            opacity: 0;
+        }
+    }
+
+    .fade-in {
+        animation: fadeIn 0.5s ease-out forwards;
+    }
+
+    @keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    .share-preview.show {
+        animation: fadeIn 0.3s ease;
+    }
+
+    .analysis-note {
+        background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+        padding: 1rem;
+        border-radius: 10px;
+        margin-top: 1rem;
+        border-left: 4px solid #667eea;
+        animation: fadeIn 0.5s ease-out;
+    }
+
+    .analysis-note i {
+        color: #667eea;
+        margin-right: 0.5rem;
+    }
+
+    /* 按钮动画 */
+    .btn-share:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        transition: all 0.3s ease;
+    }
+
+    .btn-outline:hover {
+        background: #667eea;
+        color: white;
+        transform: translateY(-2px);
+        transition: all 0.3s ease;
+    }
+
+    /* 答案项悬停效果 */
+    .answer-item:hover {
+        background: #f8f9fa;
+        transform: translateX(5px);
+        transition: all 0.3s ease;
+    }
+
+    /* 分析内容展开/收起 */
+    .analysis-content {
+        transition: all 0.3s ease;
+    }
+
+    .btn-text {
+        transition: all 0.3s ease;
+    }
+
+    .btn-text:hover {
+        color: #764ba2;
+        text-decoration: underline;
+    }
+
+    /* 预览模态框动画 */
+    .share-preview {
+        opacity: 0;
+        transition: opacity 0.3s ease;
+    }
+
+    .share-preview.show {
+        opacity: 1;
+    }
+
+    /* 通知样式 */
+    .notification {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        padding: 15px 20px;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        z-index: 9999;
+        animation: slideInRight 0.3s ease;
+    }
+
+    .notification-success {
+        background: #28a745;
+        color: white;
+    }
+
+    .notification-info {
+        background: #17a2b8;
+        color: white;
+    }
+
+    .notification-error {
+        background: #dc3545;
+        color: white;
+    }
+
+    /* 响应式调整 */
+    @media (max-width: 768px) {
+        .share-buttons {
+            flex-direction: column;
+        }
+
+        .share-preview {
+            width: 90%;
+            max-width: none;
+        }
+    }
+
+    /* 庆祝动画 */
+    @keyframes confetti {
+        0% { transform: translateY(-100px) rotate(0deg); }
+        100% { transform: translateY(100vh) rotate(360deg); }
+    }
+
+    .confetti {
+        position: fixed;
+        width: 10px;
+        height: 20px;
+        top: -20px;
+        z-index: 9998;
+        animation: confetti 3s linear forwards;
+    }
+`;
+document.head.appendChild(animationStyle);
+
+class ResultManager {
+    constructor() {
+        this.chart = null;
+        this.answers = [];
+        this.result = {{ result|tojson|safe }};
+        this.init();
+    }
+
+    init() {
+        this.setupEventListeners();
+        this.setupAnimations();
+        this.createSharePreview();
+        this.setupPrintStyles();
+        this.analyzeResults();
+    }
+
+    setupEventListeners() {
+        // 分享按钮
+        document.querySelectorAll('.btn-share').forEach(btn => {
+            btn.addEventListener('click', () => this.shareResult(btn.dataset.method));
+        });
+
+        // 重新测试确认
+        document.querySelector('.retake-btn')?.addEventListener('click', (e) => {
+            if (!confirm('确定要重新测试吗？您的当前结果将被保存。')) {
+                e.preventDefault();
+            }
+        });
+
+        // 答案展开/收起
+        this.setupAnswerToggle();
+
+        // 结果解释展开
+        this.setupAnalysisToggle();
+    }
+
+    setupAnswerToggle() {
+        const answerItems = document.querySelectorAll('.answer-item');
+        if (answerItems.length <= 5) return;
+
+        answerItems.forEach((item, index) => {
+            if (index > 4) {
+                item.style.display = 'none';
+            }
+        });
+
+        const toggleAnswersBtn = document.createElement('button');
+        toggleAnswersBtn.className = 'btn btn-outline';
+        toggleAnswersBtn.innerHTML = '<i class="fas fa-chevron-down"></i> 显示更多答案';
+        toggleAnswersBtn.style.marginTop = '1rem';
+
+        const answersContainer = document.querySelector('.answers-review');
+        if (answersContainer) {
+            answersContainer.parentNode.insertBefore(toggleAnswersBtn, answersContainer.nextSibling);
+
+            let showAll = false;
+            toggleAnswersBtn.addEventListener('click', () => {
+                showAll = !showAll;
+                answerItems.forEach((item, index) => {
+                    if (index >= 5) {
+                        item.style.display = showAll ? 'flex' : 'none';
+                        if (showAll) {
+                            setTimeout(() => item.classList.add('fade-in'), index * 50);
+                        }
+                    }
+                });
+
+                toggleAnswersBtn.innerHTML = showAll ?
+                    '<i class="fas fa-chevron-up"></i> 收起答案' :
+                    '<i class="fas fa-chevron-down"></i> 显示更多答案';
+            });
+        }
+    }
+
+    setupAnalysisToggle() {
+        const analysisSection = document.querySelector('.analysis-content');
+        if (!analysisSection) return;
+
+        const textContent = analysisSection.textContent || '';
+        if (textContent.length > 500) {
+            const originalContent = analysisSection.innerHTML;
+            const shortContent = originalContent.substring(0, 500) + '...';
+
+            analysisSection.innerHTML = shortContent;
+
+            const readMoreBtn = document.createElement('button');
+            readMoreBtn.className = 'btn-text';
+            readMoreBtn.textContent = '阅读全文';
+            readMoreBtn.style.cssText = `
+                color: #667eea;
+                border: none;
+                background: none;
+                cursor: pointer;
+                font-weight: 500;
+                margin-top: 0.5rem;
+                display: block;
+            `;
+
+            analysisSection.appendChild(readMoreBtn);
+
+            readMoreBtn.addEventListener('click', () => {
+                if (analysisSection.innerHTML === shortContent) {
+                    analysisSection.innerHTML = originalContent;
+                    readMoreBtn.textContent = '收起';
+                } else {
+                    analysisSection.innerHTML = shortContent;
+                    readMoreBtn.textContent = '阅读全文';
+                }
+            });
+        }
+    }
+
+    setupAnimations() {
+        // 分数动画
+        const scoreValue = document.querySelector('.score-value');
+        if (scoreValue) {
+            const finalScore = parseInt(scoreValue.textContent) || 0;
+            scoreValue.textContent = '0';
+
+            let currentScore = 0;
+            const increment = finalScore / 50;
+
+            const timer = setInterval(() => {
+                currentScore += increment;
+                if (currentScore >= finalScore) {
+                    currentScore = finalScore;
+                    clearInterval(timer);
+                }
+                scoreValue.textContent = Math.round(currentScore).toString();
+            }, 20);
+        }
+
+        // 进度条动画
+        const progressBar = document.querySelector('.progress-bar');
+        if (progressBar) {
+            const width = progressBar.style.width || '0%';
+            progressBar.style.width = '0%';
+
+            setTimeout(() => {
+                progressBar.style.width = width;
+                progressBar.style.transition = 'width 1.5s ease-out';
+            }, 500);
+        }
+
+        // 结果卡片动画
+        document.querySelectorAll('.result-type-item, .action-card, .answer-item').forEach((card, index) => {
+            card.style.opacity = '0';
+            card.style.transform = 'translateY(20px)';
+
+            setTimeout(() => {
+                card.style.transition = 'all 0.5s ease-out';
+                card.style.opacity = '1';
+                card.style.transform = 'translateY(0)';
+            }, 100 + index * 100);
+        });
+
+        // 添加庆祝效果
+        if (parseInt(this.result.total_score) > 80) {
+            setTimeout(() => this.showCelebration(), 1000);
+        }
+    }
+
+    shareResult(method) {
+        const resultText = `我在心理测试中的结果：${this.result.type_name || '测试结果'}，得分：${this.result.total_score}。`;
+        const shareUrl = window.location.href;
+        const title = this.result.test_title;
+
+        switch(method) {
+            case 'copy':
+                navigator.clipboard.writeText(`${title}\n${resultText}\n${shareUrl}`)
+                    .then(() => {
+                        this.showNotification('链接已复制到剪贴板！', 'success');
+                    })
+                    .catch(() => {
+                        this.showNotification('复制失败，请手动复制', 'error');
+                    });
+                break;
+
+            case 'print':
+                window.print();
+                break;
+
+            case 'download':
+                this.downloadAsImage();
+                break;
+        }
+    }
+
+    downloadAsImage() {
+        this.showNotification('正在生成图片...', 'info');
+
+        // 检查是否已加载html2canvas
+        if (typeof html2canvas === 'undefined') {
+            // 动态加载html2canvas
+            const script = document.createElement('script');
+            script.src = 'https://html2canvas.hertzen.com/dist/html2canvas.min.js';
+            script.onload = () => this.captureResult();
+            script.onerror = () => {
+                this.showNotification('加载截图库失败，请稍后重试', 'error');
+            };
+            document.head.appendChild(script);
+        } else {
+            this.captureResult();
+        }
+    }
+
+    captureResult() {
+        const resultCard = document.querySelector('.summary-card');
+        if (!resultCard) {
+            this.showNotification('找不到结果卡片', 'error');
+            return;
+        }
+
+        html2canvas(resultCard, {
+            scale: 2,
+            useCORS: true,
+            backgroundColor: '#ffffff'
+        }).then(canvas => {
+            const link = document.createElement('a');
+            link.download = `心理测试结果-${this.result.test_title || '结果'}.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+            this.showNotification('图片下载成功！', 'success');
+        }).catch(error => {
+            console.error('生成图片失败:', error);
+            this.showNotification('生成图片失败', 'error');
+        });
+    }
+
+    setupPrintStyles() {
+        // 打印样式已通过CSS媒体查询处理
+    }
+
+    createSharePreview() {
+        // 可选：创建分享预览模态框
+        // 这里留空，需要时可以实现
+    }
+
+    analyzeResults() {
+        // 分析答案模式
+        const answerScores = [];
+        document.querySelectorAll('.answer-score').forEach(score => {
+            const match = score.textContent.match(/\d+/);
+            if (match) answerScores.push(parseInt(match[0]));
+        });
+
+        if (answerScores.length > 0) {
+            const avgScore = answerScores.reduce((a, b) => a + b, 0) / answerScores.length;
+            const maxScore = Math.max(...answerScores);
+            const minScore = Math.min(...answerScores);
+
+            const analysis = this.createScoreAnalysis(avgScore, maxScore, minScore);
+
+            const analysisSection = document.querySelector('.analysis-section');
+            if (analysisSection && analysis) {
+                analysisSection.insertAdjacentHTML('beforeend', analysis);
+            }
+        }
+    }
+
+    createScoreAnalysis(avg, max, min) {
+        let analysis = '';
+
+        if (max - min > 50) {
+            analysis = '<p class="analysis-note"><i class="fas fa-chart-line"></i> 您的回答波动较大，表明您在某些问题上的选择比较极端。</p>';
+        } else if (max - min < 10) {
+            analysis = '<p class="analysis-note"><i class="fas fa-balance-scale"></i> 您的回答相对一致，表明您的选择比较稳定。</p>';
+        }
+
+        if (avg > 70) {
+            analysis += '<p class="analysis-note"><i class="fas fa-star"></i> 总体得分较高，表明您可能具有较好的心理状态。</p>';
+        }
+
+        return analysis;
+    }
+
+    showCelebration() {
+        // 添加庆祝动画
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes confetti {
+                0% { transform: translateY(-100px) rotate(0deg); }
+                100% { transform: translateY(100vh) rotate(360deg); }
+            }
+
+            .confetti {
+                position: fixed;
+                width: 10px;
+                height: 20px;
+                top: -20px;
+                z-index: 9998;
+                animation: confetti 3s linear forwards;
+            }
+        `;
+        document.head.appendChild(style);
+
+        // 创建五彩纸屑
+        const colors = ['#667eea', '#764ba2', '#f093fb', '#f5576c', '#ffd166', '#06d6a0'];
+        for (let i = 0; i < 50; i++) {
+            setTimeout(() => {
+                const confetti = document.createElement('div');
+                confetti.className = 'confetti';
+                confetti.style.left = `${Math.random() * 100}vw`;
+                confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                confetti.style.animationDelay = `${Math.random() * 2}s`;
+                confetti.style.opacity = '0.8';
+                document.body.appendChild(confetti);
+
+                setTimeout(() => confetti.remove(), 3000);
+            }, i * 100);
+        }
+
+        // 显示庆祝消息
+        setTimeout(() => {
+            this.showNotification('🎉 恭喜您获得高分！', 'success');
+        }, 1000);
+    }
+
+    showNotification(message, type = 'info') {
+        const notification = document.createElement('div');
+        notification.className = `notification notification-${type}`;
+        notification.innerHTML = `
+            <div class="notification-content">
+                <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}"></i>
+                <span>${message}</span>
+            </div>
+        `;
+
+        document.body.appendChild(notification);
+
+        setTimeout(() => {
+            notification.style.animation = 'slideOutRight 0.3s ease forwards';
+            setTimeout(() => notification.remove(), 300);
+        }, 3000);
+    }
+}
+
+// 初始化结果管理器
+document.addEventListener('DOMContentLoaded', function() {
+    window.resultManager = new ResultManager();
+
+    // 添加保存结果功能
+    setupSaveResult();
+
+    // 添加对比功能
+    setupComparison();
+});
+
+function setupSaveResult() {
+    const saveBtn = document.createElement('button');
+    saveBtn.className = 'btn btn-outline';
+    saveBtn.innerHTML = '<i class="fas fa-bookmark"></i> 保存结果';
+    saveBtn.style.marginLeft = '0.5rem';
+
+    saveBtn.addEventListener('click', function() {
+        const resultData = {
+            testId: {{ result.test_id }},
+            testTitle: '{{ result.test_title }}',
+            score: {{ result.total_score }},
+            type: '{{ result.type_name }}',
+            date: new Date().toISOString()
+        };
+
+        let savedResults = JSON.parse(localStorage.getItem('saved_test_results') || '[]');
+        savedResults.push(resultData);
+        localStorage.setItem('saved_test_results', JSON.stringify(savedResults));
+
+        saveBtn.innerHTML = '<i class="fas fa-check"></i> 已保存';
+        saveBtn.disabled = true;
+
+        setTimeout(() => {
+            saveBtn.innerHTML = '<i class="fas fa-bookmark"></i> 保存结果';
+            saveBtn.disabled = false;
+        }, 2000);
+    });
+
+    const shareSection = document.querySelector('.share-buttons');
+    if (shareSection) {
+        shareSection.appendChild(saveBtn);
+    }
+}
+
+function setupComparison() {
+    const compareBtn = document.createElement('button');
+    compareBtn.className = 'btn btn-outline';
+    compareBtn.innerHTML = '<i class="fas fa-chart-bar"></i> 查看历史对比';
+    compareBtn.style.marginTop = '1rem';
+
+    compareBtn.addEventListener('click', function() {
+        const savedResults = JSON.parse(localStorage.getItem('saved_test_results') || '[]');
+
+        if (savedResults.length === 0) {
+            alert('暂无历史记录可对比');
+            return;
+        }
+
+        // 显示对比图表
+        showComparisonChart(savedResults);
+    });
+
+    const actionSection = document.querySelector('.action-section');
+    if (actionSection) {
+        actionSection.appendChild(compareBtn);
+    }
+}
+
+function showComparisonChart(results) {
+    // 创建对比图表模态框
+    const modal = document.createElement('div');
+    modal.className = 'comparison-modal';
+    modal.style.cssText = `
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.5);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+    `;
+
+    modal.innerHTML = `
+        <div class="modal-content" style="background: white; padding: 2rem; border-radius: 15px; max-width: 800px; max-height: 80vh; overflow-y: auto;">
+            <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h3>历史结果对比</h3>
+                <button class="close-modal" style="background: none; border: none; font-size: 1.5rem; cursor: pointer;">×</button>
+            </div>
+            <div class="modal-body">
+                <div style="text-align: center; padding: 2rem;">
+                    <p>对比功能需要加载Chart.js图表库</p>
+                    <p>您希望继续吗？</p>
+                    <button class="btn btn-primary" id="loadChartBtn">加载图表</button>
+                </div>
+                <div id="comparisonDetails"></div>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    // 关闭模态框
+    modal.querySelector('.close-modal').addEventListener('click', () => {
+        modal.remove();
+    });
+
+    // 点击外部关闭
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            modal.remove();
+        }
+    });
+
+    // 加载图表按钮
+    document.getElementById('loadChartBtn').addEventListener('click', function() {
+        loadChartLibrary(results, modal);
+    });
+}
+
+function loadChartLibrary(results, modal) {
+    if (typeof Chart === 'undefined') {
+        // 动态加载Chart.js
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/chart.js';
+        script.onload = () => renderChart(results, modal);
+        script.onerror = () => {
+            modal.querySelector('.modal-body').innerHTML = '<p>加载图表库失败，请检查网络连接</p>';
+        };
+        document.head.appendChild(script);
+    } else {
+        renderChart(results, modal);
+    }
+}
+
+function renderChart(results, modal) {
+    const canvas = document.createElement('canvas');
+    canvas.id = 'comparisonChart';
+    canvas.style.maxWidth = '100%';
+
+    modal.querySelector('.modal-body').innerHTML = '';
+    modal.querySelector('.modal-body').appendChild(canvas);
+
+    setTimeout(() => {
+        const ctx = canvas.getContext('2d');
+        const labels = results.map((r, i) => `第${i + 1}次`);
+        const scores = results.map(r => r.score);
+
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels,
+                datasets: [{
+                    label: '分数变化',
+                    data: scores,
+                    borderColor: '#667eea',
+                    backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                    fill: true,
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 100
+                    }
+                }
+            }
+        });
+    }, 100);
+}
+</script>
+{% endblock %}

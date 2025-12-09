@@ -1,0 +1,792 @@
+{% extends "base.html" %}
+
+{% block title %}{{ test.title }} - 心理测试{% endblock %}
+
+{% block content %}
+<div class="test-container">
+    <div class="test-header">
+        <h1>{{ test.title }}</h1>
+        <p class="test-description">{{ test.description }}</p>
+        <div class="test-meta">
+            <span><i class="fas fa-question-circle"></i> {{ test.questions_count }} 个问题</span>
+            <span><i class="fas fa-clock"></i> 约 {{ test.estimated_time }} 分钟</span>
+            <span><i class="fas fa-tag"></i> {{ test.category_name }}</span>
+        </div>
+    </div>
+
+    <!-- 添加计时器容器 -->
+    <div class="timer-container" style="display: flex; align-items: center; gap: 10px; background: #f8f9fa; padding: 10px 20px; border-radius: 50px; margin: 20px 0; width: fit-content;">
+        <i class="fas fa-clock" style="color: #667eea;"></i>
+        <span class="timer-display" style="font-weight: bold; color: #333;">00:00</span>
+        <span style="color: #666;">用时</span>
+    </div>
+
+    <!-- 添加问题指示器 -->
+    <div class="question-indicators" style="display: flex; justify-content: center; gap: 10px; margin: 20px 0; flex-wrap: wrap;"></div>
+
+    <!-- 添加导航按钮 -->
+    <div class="navigation-buttons" style="display: flex; justify-content: space-between; gap: 1rem; margin: 2rem 0;">
+        <button type="button" id="prevQuestion" style="display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.5rem; border: 2px solid #667eea; background: white; color: #667eea; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.3s;">
+            <i class="fas fa-arrow-left"></i> 上一题
+        </button>
+        <button type="button" id="nextQuestion" style="display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.5rem; border: 2px solid #667eea; background: white; color: #667eea; border-radius: 8px; font-weight: 600; cursor: pointer; transition: all 0.3s;">
+            下一题 <i class="fas fa-arrow-right"></i>
+        </button>
+    </div>
+
+    <form id="testForm">
+        <div class="questions-container">
+            {% for question in questions %}
+            <div class="question-card" data-question-id="{{ question.id }}" data-question-type="{{ question.question_type }}" style="display: none;">
+                <h3>问题 {{ loop.index }}: {{ question.question_text }}</h3>
+
+                {% if question.question_type == 'single_choice' %}
+                <div class="options-container">
+                    {% for option in question.options %}
+                    <label class="option-item" style="display: block; padding: 10px; margin: 5px 0; border: 1px solid #ddd; border-radius: 5px; cursor: pointer; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); position: relative; overflow: hidden;">
+                        <input type="radio"
+                               name="question_{{ question.id }}"
+                               value="{{ option.id }}"
+                               data-score="{{ option.score }}"
+                               style="display: none;">
+                        <span class="option-text">{{ option.text }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+
+                {% elif question.question_type == 'scale' %}
+                <div class="scale-container">
+                    <div class="scale-labels" style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                        <span>{{ question.min_label or '非常不同意' }}</span>
+                        <span>{{ question.max_label or '非常同意' }}</span>
+                    </div>
+                    <div class="scale-slider" style="display: flex; justify-content: space-between;">
+                        {% for i in range(question.min_value, question.max_value + 1) %}
+                        <label class="scale-option" style="display: inline-block; cursor: pointer; transition: all 0.3s; position: relative; overflow: hidden;">
+                            <input type="radio"
+                                   name="question_{{ question.id }}"
+                                   value="{{ i }}"
+                                   data-score="{{ i }}"
+                                   style="display: none;">
+                            <span style="display: inline-block; width: 40px; height: 40px; line-height: 40px; text-align: center; border-radius: 50%; background: #f8f9fa; font-weight: 600; transition: all 0.3s;">{{ i }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+
+        <div class="submit-container" style="text-align: center; margin-top: 30px;">
+            <button type="button" id="submitTest" class="btn btn-primary" style="padding: 12px 30px; font-size: 16px; border-radius: 8px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; cursor: pointer; transition: all 0.3s; font-weight: 600;">
+                <i class="fas fa-paper-plane"></i> 提交测试
+            </button>
+            <div id="progressBar" style="margin-top: 20px; width: 100%; max-width: 500px; background: #f0f0f0; border-radius: 10px; overflow: hidden; display: inline-block;">
+                <div class="progress-text" style="padding: 5px 10px; font-weight: 500;">0/{{ questions|length }} 已完成</div>
+                <div class="progress-fill" style="height: 8px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); width: 0%; transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1); position: relative;"></div>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+class TestManager {
+    constructor() {
+        this.questions = [];
+        this.currentQuestion = 0;
+        this.answers = {};
+        this.timer = null;
+        this.timeSpent = 0;
+        this.init();
+    }
+
+    init() {
+        this.loadQuestions();
+        this.setupEventListeners();
+        this.startTimer();
+        this.loadSavedAnswers();
+        this.updateProgress();
+        this.showQuestion(0);
+        this.createQuestionIndicators();
+    }
+
+    loadQuestions() {
+    const questionCards = document.querySelectorAll('.question-card');
+    console.log('找到问题卡片数量:', questionCards.length);
+
+    questionCards.forEach((card, index) => {
+        const questionId = card.dataset.questionId;
+        const questionType = card.dataset.questionType ||
+                            (card.querySelector('.options-container') ? 'single_choice' : 'scale');
+
+        // 提取问题文本（移除"问题 X: "前缀）
+        const questionTextElement = card.querySelector('h3');
+        let questionText = questionTextElement ? questionTextElement.textContent : '';
+        questionText = questionText.replace(`问题 ${index + 1}: `, '').trim();
+
+        console.log(`问题 ${index + 1}: ID=${questionId}, 类型=${questionType}, 文本=${questionText.substring(0, 50)}...`);
+
+        const options = [];
+
+        if (questionType === 'single_choice') {
+            card.querySelectorAll('.option-item').forEach((optionItem, optIndex) => {
+                const input = optionItem.querySelector('input[type="radio"]');
+                if (input) {
+                    const optionText = optionItem.querySelector('.option-text').textContent;
+                    options.push({
+                        id: parseInt(input.value),
+                        text: optionText,
+                        score: parseInt(input.dataset.score),
+                        element: input,
+                        optionItem: optionItem
+                    });
+                    console.log(`  选项 ${optIndex + 1}: ID=${input.value}, 分数=${input.dataset.score}`);
+                }
+            });
+        } else if (questionType === 'scale') {
+            card.querySelectorAll('.scale-option').forEach((scaleOption, scaleIndex) => {
+                const input = scaleOption.querySelector('input[type="radio"]');
+                if (input) {
+                    const value = parseInt(input.value);
+                    options.push({
+                        id: value, // 使用量表值作为ID
+                        text: value.toString(),
+                        score: value,
+                        element: input,
+                        scaleOption: scaleOption
+                    });
+                    console.log(`  量表选项 ${scaleIndex + 1}: 值=${value}, 分数=${value}`);
+                }
+            });
+        }
+
+        this.questions.push({
+            id: questionId,
+            index: index,
+            text: questionText,
+            type: questionType, // 保存问题类型
+            options: options,
+            card: card
+            });
+        });
+
+        console.log('加载的问题总数:', this.questions.length);
+    }
+
+    createQuestionIndicators() {
+        const indicatorContainer = document.querySelector('.question-indicators');
+        if (!indicatorContainer) return;
+
+        this.questions.forEach((_, index) => {
+            const indicator = document.createElement('button');
+            indicator.className = 'question-indicator';
+            indicator.textContent = index + 1;
+            indicator.style.cssText = `
+                width: 40px;
+                height: 40px;
+                border-radius: 50%;
+                border: 2px solid #667eea;
+                background: white;
+                color: #667eea;
+                font-weight: bold;
+                cursor: pointer;
+                transition: all 0.3s;
+            `;
+
+            indicator.addEventListener('click', () => this.showQuestion(index));
+            indicatorContainer.appendChild(indicator);
+        });
+    }
+
+    setupEventListeners() {
+        // 选项点击事件
+        document.querySelectorAll('.option-item, .scale-option').forEach(option => {
+            option.addEventListener('click', (e) => {
+                const input = option.querySelector('input');
+                if (input) {
+                    input.checked = true;
+                    this.selectAnswer(this.currentQuestion, input.value);
+                }
+            });
+        });
+
+        // 导航按钮
+        document.getElementById('prevQuestion').addEventListener('click', () => this.prevQuestion());
+        document.getElementById('nextQuestion').addEventListener('click', () => this.nextQuestion());
+
+        // 键盘导航
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') this.prevQuestion();
+            if (e.key === 'ArrowRight') this.nextQuestion();
+            if (e.key === 'Enter' && !e.target.matches('input, textarea')) {
+                this.nextQuestion();
+            }
+        });
+
+        // 提交按钮
+        const submitBtn = document.getElementById('submitTest');
+        submitBtn.addEventListener('click', () => this.submitTest());
+
+        // 添加快捷键：Ctrl + Enter 提交
+        document.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === 'Enter') {
+                e.preventDefault();
+                this.submitTest();
+            }
+        });
+
+        // 保存答案到本地存储
+        window.addEventListener('beforeunload', () => this.saveToLocalStorage());
+    }
+
+    showQuestion(index) {
+        if (index < 0 || index >= this.questions.length) return;
+
+        // 隐藏所有问题
+        this.questions.forEach(q => {
+            q.card.style.display = 'none';
+        });
+
+        // 显示当前问题
+        this.currentQuestion = index;
+        const question = this.questions[index];
+        question.card.style.display = 'block';
+
+        // 滚动到问题
+        question.card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+        // 更新导航
+        this.updateNavigation();
+
+        // 恢复已选择的答案
+        this.restoreAnswer(index);
+    }
+
+    selectAnswer(questionIndex, answerId) {
+    const question = this.questions[questionIndex];
+    console.log(`选择问题 ${questionIndex} (ID: ${question.id}) 的答案:`, answerId);
+
+    // 根据问题类型处理答案
+    let selectedOption = null;
+    let selectedScore = 0;
+
+    if (question.type === 'single_choice') {
+        selectedOption = question.options.find(opt =>
+            opt.id.toString() === answerId.toString()
+        );
+        if (selectedOption) {
+            selectedScore = selectedOption.score;
+            console.log(`选择题分数: ${selectedScore}`);
+        }
+    } else if (question.type === 'scale') {
+        // 对于量表题，answerId 就是值
+        selectedScore = parseInt(answerId);
+        selectedOption = {
+            id: selectedScore, // 使用量表值作为ID
+            score: selectedScore
+        };
+        console.log(`量表题分数: ${selectedScore}`);
+    }
+
+    if (selectedOption) {
+        // 更新答案存储
+        this.answers[question.id] = {
+            option_id: selectedOption.id, // 保存选项ID或量表值
+            score: selectedOption.score
+        };
+
+        console.log(`问题 ${question.id} 的答案已保存:`, this.answers[question.id]);
+
+        // 更新UI - 高亮选中的选项
+        question.options.forEach(opt => {
+            const isSelected = (question.type === 'single_choice' && opt.id.toString() === answerId.toString()) ||
+                              (question.type === 'scale' && opt.id.toString() === answerId.toString());
+
+            if (isSelected) {
+                opt.element.checked = true;
+                const optionElement = opt.element.closest('.option-item, .scale-option');
+                if (optionElement) {
+                    optionElement.classList.add('selected');
+                    this.createRipple(optionElement);
+                }
+            } else {
+                opt.element.checked = false;
+                const optionElement = opt.element.closest('.option-item, .scale-option');
+                if (optionElement) {
+                    optionElement.classList.remove('selected');
+                }
+            }
+        });
+
+        this.updateProgress();
+        this.saveToLocalStorage();
+
+        // 自动进入下一题（如果是最后一个问题则禁用）
+        if (questionIndex < this.questions.length - 1) {
+            setTimeout(() => this.nextQuestion(), 300);
+        }
+    } else {
+        console.warn(`未找到答案ID ${answerId} 对应的选项`);
+    }
+}
+
+    prevQuestion() {
+        if (this.currentQuestion > 0) {
+            this.showQuestion(this.currentQuestion - 1);
+        }
+    }
+
+    nextQuestion() {
+        if (this.currentQuestion < this.questions.length - 1) {
+            this.showQuestion(this.currentQuestion + 1);
+        }
+    }
+
+    updateNavigation() {
+        const prevBtn = document.getElementById('prevQuestion');
+        const nextBtn = document.getElementById('nextQuestion');
+
+        prevBtn.disabled = this.currentQuestion === 0;
+        prevBtn.style.opacity = this.currentQuestion === 0 ? '0.5' : '1';
+
+        nextBtn.disabled = this.currentQuestion === this.questions.length - 1;
+        nextBtn.innerHTML = this.currentQuestion === this.questions.length - 1 ?
+            '最后一题' : `下一题 <i class="fas fa-arrow-right"></i>`;
+
+        // 更新问题指示器
+        document.querySelectorAll('.question-indicator').forEach((indicator, index) => {
+            indicator.classList.toggle('active', index === this.currentQuestion);
+            indicator.classList.toggle('answered', !!this.answers[this.questions[index]?.id]);
+        });
+    }
+
+    updateProgress() {
+        const answeredCount = Object.keys(this.answers).length;
+        const totalQuestions = this.questions.length;
+        const progress = (answeredCount / totalQuestions) * 100;
+
+        const progressBar = document.querySelector('.progress-fill');
+        const progressText = document.querySelector('.progress-text');
+        const submitBtn = document.getElementById('submitTest');
+
+        if (progressBar) progressBar.style.width = `${progress}%`;
+        if (progressText) progressText.textContent = `${answeredCount}/${totalQuestions} 已完成`;
+
+        if (submitBtn) {
+            submitBtn.disabled = answeredCount < totalQuestions;
+            submitBtn.style.opacity = answeredCount < totalQuestions ? '0.5' : '1';
+            submitBtn.innerHTML = answeredCount < totalQuestions ?
+                `还需回答 ${totalQuestions - answeredCount} 个问题` :
+                '<i class="fas fa-paper-plane"></i> 提交测试';
+        }
+    }
+
+    startTimer() {
+        this.timer = setInterval(() => {
+            this.timeSpent++;
+            this.updateTimerDisplay();
+        }, 1000);
+    }
+
+    updateTimerDisplay() {
+        const minutes = Math.floor(this.timeSpent / 60);
+        const seconds = this.timeSpent % 60;
+        const timerElement = document.querySelector('.timer-display');
+
+        if (timerElement) {
+            timerElement.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+            // 根据时间变化颜色
+            if (minutes > 10) {
+                timerElement.style.color = '#f5576c';
+            } else if (minutes > 5) {
+                timerElement.style.color = '#ffc107';
+            }
+        }
+    }
+
+    saveToLocalStorage() {
+        const testData = {
+            testId: {{ test.id }},
+            answers: this.answers,
+            timestamp: Date.now(),
+            currentQuestion: this.currentQuestion,
+            timeSpent: this.timeSpent
+        };
+
+        localStorage.setItem(`test_progress_{{ test.id }}`, JSON.stringify(testData));
+    }
+
+    loadSavedAnswers() {
+        const saved = localStorage.getItem(`test_progress_{{ test.id }}`);
+        if (saved) {
+            try {
+                const data = JSON.parse(saved);
+                this.answers = data.answers || {};
+                this.currentQuestion = data.currentQuestion || 0;
+                this.timeSpent = data.timeSpent || 0;
+
+                // 询问是否恢复进度
+                if (Object.keys(this.answers).length > 0) {
+                    if (confirm('检测到未完成的测试，是否恢复进度？')) {
+                        return true;
+                    } else {
+                        this.answers = {};
+                        this.currentQuestion = 0;
+                        this.timeSpent = 0;
+                    }
+                }
+            } catch (e) {
+                console.error('Failed to load saved answers:', e);
+            }
+        }
+        return false;
+    }
+
+    restoreAnswer(questionIndex) {
+        const question = this.questions[questionIndex];
+        const answer = this.answers[question.id];
+
+        if (answer) {
+            question.options.forEach(opt => {
+                if (opt.id == answer.option_id) {
+                    opt.element.checked = true;
+                    const optionElement = opt.element.closest('.option-item, .scale-option');
+                    if (optionElement) {
+                        optionElement.classList.add('selected');
+                    }
+                }
+            });
+        }
+    }
+
+    createRipple(element) {
+        const ripple = document.createElement('span');
+        const rect = element.getBoundingClientRect();
+        const size = Math.max(rect.width, rect.height);
+        const x = rect.width / 2;
+        const y = rect.height / 2;
+
+        ripple.style.cssText = `
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(102, 126, 234, 0.3);
+            transform: scale(0);
+            animation: ripple 0.6s linear;
+            width: ${size}px;
+            height: ${size}px;
+            top: ${y}px;
+            left: ${x}px;
+            pointer-events: none;
+            margin-top: -${size/2}px;
+            margin-left: -${size/2}px;
+        `;
+
+        element.style.position = 'relative';
+        element.style.overflow = 'hidden';
+        element.appendChild(ripple);
+
+        setTimeout(() => {
+            if (ripple.parentNode === element) {
+                ripple.remove();
+            }
+        }, 600);
+    }
+
+    async submitTest() {
+    const submitBtn = document.getElementById('submitTest');
+    const answeredCount = Object.keys(this.answers).length;
+    const totalQuestions = this.questions.length;
+
+    if (answeredCount < totalQuestions) {
+        alert(`请回答所有问题。当前已回答 ${answeredCount}/${totalQuestions} 题。`);
+        return;
+    }
+
+    // 禁用按钮并显示加载状态
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 提交中...';
+
+    try {
+        // 准备提交数据 - 修正数据结构
+        const answers = [];
+
+        // 调试：查看所有问题和答案
+        console.log('所有问题:', this.questions);
+        console.log('收集的答案:', this.answers);
+
+        this.questions.forEach(question => {
+            const answerData = this.answers[question.id];
+            if (answerData) {
+                // 确保 question_id 是整数
+                const questionId = parseInt(question.id);
+                if (isNaN(questionId)) {
+                    console.error('无效的问题ID:', question.id);
+                    return;
+                }
+
+                const answer = {
+                    question_id: questionId,  // 必须的字段
+                    score: answerData.score   // 必须的字段
+                };
+
+                // 根据问题类型添加相应字段
+                if (question.type === 'single_choice') {
+                    answer.option_id = answerData.option_id;
+                    console.log(`问题 ${questionId} 的选择题答案:`, answer);
+                } else if (question.type === 'scale') {
+                    answer.scale_value = answerData.option_id; // 量表值
+                        console.log(`问题 ${questionId} 的量表题答案:`, answer);
+                }
+
+                answers.push(answer);
+            } else {
+                console.warn(`问题 ${question.id} 没有答案`);
+            }
+        });
+
+        console.log('最终提交的答案数组:', answers);
+        console.log('JSON 字符串:', JSON.stringify({ answers: answers }));
+
+        // 验证答案数量
+        if (answers.length !== totalQuestions) {
+            throw new Error(`答案数量不匹配: 期望 ${totalQuestions} 个，实际 ${answers.length} 个`);
+        }
+
+        const response = await fetch("{{ url_for('submit_test', test_id=test.id) }}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ answers: answers })
+        });
+
+        const result = await response.json();
+        console.log('服务器响应:', result);
+
+        if (result.success) {
+            // 清除本地存储
+            localStorage.removeItem(`test_progress_{{ test.id }}`);
+
+            // 显示成功动画
+            this.showSuccessAnimation();
+
+            // 跳转到结果页面
+            setTimeout(() => {
+                window.location.href = "{{ url_for('show_result', user_test_id=0) }}".replace('0', result.user_test_id);
+            }, 1500);
+        } else {
+            throw new Error(result.error || '提交失败');
+        }
+    } catch (error) {
+        console.error('提交失败:', error);
+        alert('提交失败: ' + error.message);
+
+        // 恢复按钮状态
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<i class="fas fa-paper-plane"></i> 提交测试';
+        }
+    }
+
+    showSuccessAnimation() {
+        const overlay = document.createElement('div');
+        overlay.style.cssText = `
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            opacity: 0;
+            animation: fadeIn 0.3s forwards;
+        `;
+
+        const checkmark = document.createElement('div');
+        checkmark.innerHTML = `
+            <div style="text-align: center;">
+                <div class="success-checkmark" style="margin: 0 auto 2rem;">
+                    <div class="check-icon" style="width: 80px; height: 80px; position: relative; border-radius: 50%; box-sizing: content-box; border: 4px solid #28a745; margin: 0 auto;">
+                        <span class="icon-line line-tip" style="height: 5px; background-color: #28a745; display: block; border-radius: 2px; position: absolute; z-index: 10; top: 46px; left: 14px; width: 25px; transform: rotate(45deg);"></span>
+                        <span class="icon-line line-long" style="height: 5px; background-color: #28a745; display: block; border-radius: 2px; position: absolute; z-index: 10; top: 38px; right: 8px; width: 47px; transform: rotate(-45deg);"></span>
+                        <div class="icon-circle" style="position: absolute; box-sizing: content-box; width: 80px; height: 80px; border-radius: 50%; border: 4px solid rgba(40, 167, 69, 0.2); top: -4px; left: -4px;"></div>
+                    </div>
+                </div>
+                <h2 style="color: #28a745; margin-bottom: 1rem;">提交成功！</h2>
+                <p>正在为您分析结果...</p>
+            </div>
+        `;
+
+        overlay.appendChild(checkmark);
+        document.body.appendChild(overlay);
+
+        // 添加CSS动画
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes fadeIn {
+                from { opacity: 0; }
+                to { opacity: 1; }
+            }
+
+            @keyframes icon-line-tip {
+                0% { width: 0; left: 1px; top: 19px; }
+                54% { width: 0; left: 1px; top: 19px; }
+                70% { width: 50px; left: -8px; top: 37px; }
+                84% { width: 17px; left: 21px; top: 48px; }
+                100% { width: 25px; left: 14px; top: 46px; }
+            }
+
+            @keyframes icon-line-long {
+                0% { width: 0; right: 46px; top: 54px; }
+                65% { width: 0; right: 46px; top: 54px; }
+                84% { width: 55px; right: 0px; top: 35px; }
+                100% { width: 47px; right: 8px; top: 38px; }
+            }
+
+            .line-tip {
+                animation: icon-line-tip 0.75s;
+            }
+
+            .line-long {
+                animation: icon-line-long 0.75s;
+            }
+        `;
+        document.head.appendChild(style);
+    }
+}
+
+// 初始化测试管理器
+document.addEventListener('DOMContentLoaded', function() {
+    const testManager = new TestManager();
+
+    // 添加CSS样式
+    const style = document.createElement('style');
+    style.textContent = `
+        /* 增强选项样式 */
+        .option-item:hover, .scale-option:hover {
+            transform: translateX(10px);
+            background: #e9ecef;
+        }
+
+        .option-item.selected, .scale-option.selected {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+            border-left: 4px solid #667eea;
+            transform: translateX(10px);
+        }
+
+        .option-item.selected .option-text, .scale-option.selected span {
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        /* 量表选项特殊样式 */
+        .scale-option.selected span {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            transform: scale(1.2);
+        }
+
+        .scale-option:hover span {
+            background: #e9ecef;
+            transform: scale(1.1);
+        }
+
+        /* 问题指示器 */
+        .question-indicator.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            transform: scale(1.1);
+        }
+
+        .question-indicator.answered {
+            background: #28a745;
+            color: white;
+        }
+
+        .question-indicator:hover {
+            transform: scale(1.1);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+        }
+
+        /* 提交按钮样式 */
+        #submitTest:disabled {
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        #submitTest:not(:disabled):hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        /* 导航按钮 */
+        .navigation-buttons button:hover:not(:disabled) {
+            background: #667eea;
+            color: white;
+            transform: translateY(-2px);
+        }
+
+        .navigation-buttons button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* 涟漪动画 */
+        @keyframes ripple {
+            to {
+                transform: scale(4);
+                opacity: 0;
+            }
+        }
+
+        /* 呼吸动画 */
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(102, 126, 234, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(102, 126, 234, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(102, 126, 234, 0); }
+        }
+
+        .question-card {
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 进度条动画 */
+        .progress-fill::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(90deg,
+                transparent 0%,
+                rgba(255, 255, 255, 0.3) 50%,
+                transparent 100%);
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        /* 计时器动画 */
+        .timer-container {
+            animation: pulse 2s infinite;
+        }
+    `;
+    document.head.appendChild(style);
+});
+</script>
+{% endblock %}

@@ -1,0 +1,547 @@
+{% extends "base.html" %}
+
+{% block title %}创建新测试 - 管理面板{% endblock %}
+
+{% block content %}
+<div class="create-test-page">
+    <div class="page-header">
+        <h1><i class="fas fa-plus-circle"></i> 创建新测试</h1>
+        <p class="page-subtitle">设计您的专属心理测试</p>
+        <div class="creation-steps">
+            <div class="step active">
+                <span class="step-number">1</span>
+                <span class="step-text">基本信息</span>
+            </div>
+            <div class="step">
+                <span class="step-number">2</span>
+                <span class="step-text">添加问题</span>
+            </div>
+            <div class="step">
+                <span class="step-number">3</span>
+                <span class="step-text">设置结果</span>
+            </div>
+            <div class="step">
+                <span class="step-number">4</span>
+                <span class="step-text">完成发布</span>
+            </div>
+        </div>
+    </div>
+    
+    <form id="createTestForm">
+        <!-- 基本设置 -->
+        <div class="form-section">
+            <div class="section-header">
+                <h2><i class="fas fa-info-circle"></i> 基本设置</h2>
+                <p class="section-description">填写测试的基本信息和描述</p>
+            </div>
+            
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="testTitle">
+                        <i class="fas fa-heading"></i> 测试标题 *
+                    </label>
+                    <input type="text" 
+                           id="testTitle" 
+                           name="title" 
+                           placeholder="例如：MBTI性格类型测试"
+                           required>
+                    <small class="form-help">一个吸引人的标题可以提高测试参与度</small>
+                </div>
+                
+                <div class="form-group">
+                    <label for="testCategory">
+                        <i class="fas fa-tag"></i> 测试分类 *
+                    </label>
+                    <select id="testCategory" name="category_id" required>
+                        <option value="">选择分类</option>
+                        {% for category in categories %}
+                        <option value="{{ category.id }}">{{ category.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label for="testDescription">
+                    <i class="fas fa-align-left"></i> 测试描述 *
+                </label>
+                <textarea id="testDescription" 
+                          name="description" 
+                          rows="4"
+                          placeholder="详细描述测试的目的、内容和应用场景..."
+                          required></textarea>
+                <small class="form-help">好的描述能帮助用户了解测试的价值</small>
+            </div>
+            
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="questionsCount">
+                        <i class="fas fa-question-circle"></i> 预估问题数量
+                    </label>
+                    <input type="number" 
+                           id="questionsCount" 
+                           name="questions_count" 
+                           min="5" 
+                           max="100" 
+                           value="10">
+                </div>
+                
+                <div class="form-group">
+                    <label for="estimatedTime">
+                        <i class="fas fa-clock"></i> 预估时间（分钟）*
+                    </label>
+                    <input type="number" 
+                           id="estimatedTime" 
+                           name="estimated_time" 
+                           min="1" 
+                           max="60" 
+                           value="5"
+                           required>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 问题管理 -->
+        <div class="form-section">
+            <div class="section-header">
+                <div>
+                    <h2><i class="fas fa-question"></i> 测试问题</h2>
+                    <p class="section-description">添加和管理测试题目</p>
+                </div>
+                <button type="button" class="btn btn-primary" onclick="addQuestion()">
+                    <i class="fas fa-plus"></i> 添加问题
+                </button>
+            </div>
+            
+            <div class="questions-list" id="questionsContainer">
+                <!-- 问题模板将通过JavaScript添加 -->
+            </div>
+            
+            <!-- 问题模板 -->
+            <template id="questionTemplate">
+                <div class="question-item">
+                    <div class="question-header">
+                        <span class="question-number">问题 1</span>
+                        <div class="question-actions">
+                            <button type="button" class="btn-icon" onclick="moveQuestionUp(this)">
+                                <i class="fas fa-arrow-up"></i>
+                            </button>
+                            <button type="button" class="btn-icon" onclick="moveQuestionDown(this)">
+                                <i class="fas fa-arrow-down"></i>
+                            </button>
+                            <button type="button" class="btn-icon danger" onclick="removeQuestion(this)">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="question-content">
+                        <div class="form-group">
+                            <label>问题内容 *</label>
+                            <textarea class="question-text" 
+                                      placeholder="请输入问题内容..."
+                                      required></textarea>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>问题类型 *</label>
+                            <div class="question-type-selector">
+                                <label class="type-option">
+                                    <input type="radio" name="question_type" value="single_choice" checked>
+                                    <div class="type-content">
+                                        <i class="fas fa-dot-circle"></i>
+                                        <span>单选题</span>
+                                    </div>
+                                </label>
+                                <label class="type-option">
+                                    <input type="radio" name="question_type" value="multiple_choice">
+                                    <div class="type-content">
+                                        <i class="fas fa-check-square"></i>
+                                        <span>多选题</span>
+                                    </div>
+                                </label>
+                                <label class="type-option">
+                                    <input type="radio" name="question_type" value="scale">
+                                    <div class="type-content">
+                                        <i class="fas fa-sliders-h"></i>
+                                        <span>量表题</span>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <!-- 选项容器 -->
+                        <div class="options-container">
+                            <div class="options-header">
+                                <label>选项设置</label>
+                                <button type="button" class="btn-icon small" onclick="addOption(this)">
+                                    <i class="fas fa-plus"></i> 添加选项
+                                </button>
+                            </div>
+                            <div class="options-list">
+                                <!-- 选项模板将通过JavaScript添加 -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </template>
+            
+            <!-- 选项模板 -->
+            <template id="optionTemplate">
+                <div class="option-item">
+                    <div class="option-content">
+                        <input type="text" 
+                               class="option-text" 
+                               placeholder="选项内容"
+                               required>
+                        <input type="number" 
+                               class="option-score" 
+                               placeholder="分值"
+                               min="0" 
+                               max="10" 
+                               value="1">
+                    </div>
+                    <button type="button" class="btn-icon danger small" onclick="removeOption(this)">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </template>
+        </div>
+        
+        <!-- 结果类型设置 -->
+        <div class="form-section">
+            <div class="section-header">
+                <div>
+                    <h2><i class="fas fa-chart-bar"></i> 结果类型</h2>
+                    <p class="section-description">设置测试结果的分值和描述</p>
+                </div>
+                <button type="button" class="btn btn-primary" onclick="addResultType()">
+                    <i class="fas fa-plus"></i> 添加结果类型
+                </button>
+            </div>
+            
+            <div class="result-types-list" id="resultTypesContainer">
+                <!-- 结果类型模板将通过JavaScript添加 -->
+            </div>
+            
+            <!-- 结果类型模板 -->
+            <template id="resultTypeTemplate">
+                <div class="result-type-item">
+                    <div class="result-type-header">
+                        <div class="form-group">
+                            <label>类型名称 *</label>
+                            <input type="text" 
+                                   class="type-name" 
+                                   placeholder="例如：外向型、内向型"
+                                   required>
+                        </div>
+                        <div class="form-group">
+                            <label>分数范围 *</label>
+                            <div class="score-range">
+                                <input type="number" 
+                                       class="min-score" 
+                                       placeholder="最小分"
+                                       min="0" 
+                                       required>
+                                <span>至</span>
+                                <input type="number" 
+                                       class="max-score" 
+                                       placeholder="最大分"
+                                       min="0" 
+                                       required>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-icon danger" onclick="removeResultType(this)">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>类型描述 *</label>
+                        <textarea class="type-description" 
+                                  rows="3"
+                                  placeholder="描述该类型的特点和表现..."
+                                  required></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>建议与指导</label>
+                        <textarea class="type-recommendation" 
+                                  rows="2"
+                                  placeholder="为该类型提供建议和指导..."></textarea>
+                    </div>
+                </div>
+            </template>
+        </div>
+        
+        <!-- 表单操作 -->
+        <div class="form-actions">
+            <button type="button" class="btn btn-outline" onclick="previewTest()">
+                <i class="fas fa-eye"></i> 预览测试
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="saveDraft()">
+                <i class="fas fa-save"></i> 保存草稿
+            </button>
+            <button type="submit" class="btn btn-primary">
+                <i class="fas fa-paper-plane"></i> 发布测试
+            </button>
+        </div>
+    </form>
+    
+    <!-- 预览模态框 -->
+    <div class="modal" id="previewModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>测试预览</h3>
+                <button class="btn-icon" onclick="closePreview()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p>预览功能开发中...</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let questionCount = 0;
+let resultTypeCount = 0;
+
+// 初始化示例问题
+document.addEventListener('DOMContentLoaded', function() {
+    addQuestion(); // 添加第一个问题
+    addResultType(); // 添加第一个结果类型
+});
+
+function addQuestion() {
+    questionCount++;
+    const template = document.getElementById('questionTemplate');
+    const clone = template.content.cloneNode(true);
+    
+    // 更新问题编号
+    const questionNumber = clone.querySelector('.question-number');
+    questionNumber.textContent = `问题 ${questionCount}`;
+    
+    // 设置问题数据
+    const questionItem = clone.querySelector('.question-item');
+    questionItem.dataset.questionId = questionCount;
+    
+    // 添加选项
+    const optionsList = clone.querySelector('.options-list');
+    for (let i = 0; i < 4; i++) {
+        addOptionToContainer(optionsList, i + 1);
+    }
+    
+    // 添加事件监听器
+    const typeRadios = clone.querySelectorAll('input[name="question_type"]');
+    typeRadios.forEach(radio => {
+        radio.addEventListener('change', function() {
+            updateQuestionType(this);
+        });
+    });
+    
+    document.getElementById('questionsContainer').appendChild(clone);
+}
+
+function addOption(button) {
+    const questionItem = button.closest('.question-item');
+    const optionsList = questionItem.querySelector('.options-list');
+    const optionCount = optionsList.children.length + 1;
+    addOptionToContainer(optionsList, optionCount);
+}
+
+function addOptionToContainer(container, index) {
+    const template = document.getElementById('optionTemplate');
+    const clone = template.content.cloneNode(true);
+    
+    const optionText = clone.querySelector('.option-text');
+    optionText.placeholder = `选项 ${index}`;
+    optionText.value = `选项 ${index}`;
+    
+    container.appendChild(clone);
+}
+
+function addResultType() {
+    resultTypeCount++;
+    const template = document.getElementById('resultTypeTemplate');
+    const clone = template.content.cloneNode(true);
+    
+    // 设置默认值
+    const typeName = clone.querySelector('.type-name');
+    typeName.value = `类型 ${resultTypeCount}`;
+    
+    const minScore = clone.querySelector('.min-score');
+    const maxScore = clone.querySelector('.max-score');
+    minScore.value = (resultTypeCount - 1) * 20;
+    maxScore.value = resultTypeCount * 20;
+    
+    const description = clone.querySelector('.type-description');
+    description.value = `这是类型 ${resultTypeCount} 的描述...`;
+    
+    document.getElementById('resultTypesContainer').appendChild(clone);
+}
+
+function removeQuestion(button) {
+    if (questionCount <= 1) {
+        alert('至少需要一个问题');
+        return;
+    }
+    
+    const questionItem = button.closest('.question-item');
+    questionItem.remove();
+    questionCount--;
+    updateQuestionNumbers();
+}
+
+function removeOption(button) {
+    const optionsList = button.closest('.options-list');
+    if (optionsList.children.length <= 2) {
+        alert('至少需要两个选项');
+        return;
+    }
+    button.closest('.option-item').remove();
+}
+
+function removeResultType(button) {
+    if (resultTypeCount <= 1) {
+        alert('至少需要一个结果类型');
+        return;
+    }
+    
+    button.closest('.result-type-item').remove();
+    resultTypeCount--;
+}
+
+function moveQuestionUp(button) {
+    const questionItem = button.closest('.question-item');
+    const prev = questionItem.previousElementSibling;
+    if (prev) {
+        questionItem.parentNode.insertBefore(questionItem, prev);
+        updateQuestionNumbers();
+    }
+}
+
+function moveQuestionDown(button) {
+    const questionItem = button.closest('.question-item');
+    const next = questionItem.nextElementSibling;
+    if (next) {
+        questionItem.parentNode.insertBefore(next, questionItem);
+        updateQuestionNumbers();
+    }
+}
+
+function updateQuestionNumbers() {
+    const questions = document.querySelectorAll('.question-item');
+    questions.forEach((question, index) => {
+        const numberSpan = question.querySelector('.question-number');
+        numberSpan.textContent = `问题 ${index + 1}`;
+    });
+}
+
+function updateQuestionType(radio) {
+    const questionItem = radio.closest('.question-item');
+    const optionsContainer = questionItem.querySelector('.options-container');
+    
+    if (radio.value === 'scale') {
+        optionsContainer.style.display = 'none';
+        // 这里可以添加量表题的特殊设置
+    } else {
+        optionsContainer.style.display = 'block';
+    }
+}
+
+function previewTest() {
+    document.getElementById('previewModal').style.display = 'flex';
+}
+
+function closePreview() {
+    document.getElementById('previewModal').style.display = 'none';
+}
+
+function saveDraft() {
+    alert('草稿保存功能开发中...');
+}
+
+// 表单提交
+document.getElementById('createTestForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    const questions = [];
+    const resultTypes = [];
+    
+    // 收集问题数据
+    document.querySelectorAll('.question-item').forEach(item => {
+        const question = {
+            text: item.querySelector('.question-text').value,
+            type: item.querySelector('input[name="question_type"]:checked').value,
+            options: []
+        };
+        
+        // 收集选项数据
+        if (question.type !== 'scale') {
+            item.querySelectorAll('.option-item').forEach(opt => {
+                question.options.push({
+                    text: opt.querySelector('.option-text').value,
+                    score: parseInt(opt.querySelector('.option-score').value) || 1
+                });
+            });
+        }
+        
+        questions.push(question);
+    });
+    
+    // 收集结果类型数据
+    document.querySelectorAll('.result-type-item').forEach(item => {
+        resultTypes.push({
+            name: item.querySelector('.type-name').value,
+            min_score: parseInt(item.querySelector('.min-score').value),
+            max_score: parseInt(item.querySelector('.max-score').value),
+            description: item.querySelector('.type-description').value,
+            recommendation: item.querySelector('.type-recommendation').value
+        });
+    });
+    
+    const data = {
+        title: formData.get('title'),
+        description: formData.get('description'),
+        category_id: formData.get('category_id'),
+        estimated_time: formData.get('estimated_time'),
+        questions: questions,
+        result_types: resultTypes
+    };
+    
+    try {
+        const response = await fetch("{{ url_for('create_test') }}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            alert('测试创建成功！');
+            window.location.href = "{{ url_for('admin_dashboard') }}";
+        } else {
+            throw new Error(result.error || '创建失败');
+        }
+    } catch (error) {
+        alert('创建失败: ' + error.message);
+    }
+});
+
+// 模态框点击外部关闭
+window.addEventListener('click', function(e) {
+    const modal = document.getElementById('previewModal');
+    if (e.target === modal) {
+        closePreview();
+    }
+});
+</script>
+{% endblock %}

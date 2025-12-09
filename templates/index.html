@@ -1,0 +1,397 @@
+{% extends "base.html" %}
+
+{% block title %}心理测试平台 - 发现真实的自我{% endblock %}
+
+{% block content %}
+<!-- 英雄区域 -->
+<section class="hero-section">
+    <div class="hero-content">
+        <h1 class="hero-title">探索内心世界，认识真实的自己</h1>
+        <p class="hero-subtitle">专业的心理测试工具，帮助您更好地了解自己的性格、情绪和潜能</p>
+        <a href="#featured-tests" class="btn btn-hero">
+            <i class="fas fa-arrow-down"></i> 开始探索
+        </a>
+    </div>
+    <div class="hero-image">
+        <div class="floating-element">
+            <i class="fas fa-brain"></i>
+        </div>
+    </div>
+</section>
+
+<!-- 特性介绍 -->
+<section class="features-section">
+    <div class="feature-grid">
+        <div class="feature-card">
+            <div class="feature-icon">
+                <i class="fas fa-shield-alt"></i>
+            </div>
+            <h3>专业安全</h3>
+            <p>所有测试基于心理学理论，数据严格保密</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon">
+                <i class="fas fa-chart-line"></i>
+            </div>
+            <h3>科学分析</h3>
+            <p>基于数据分析，提供个性化建议和解读</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon">
+                <i class="fas fa-clock"></i>
+            </div>
+            <h3>快速便捷</h3>
+            <p>5-10分钟完成测试，即时获取结果</p>
+        </div>
+        <div class="feature-card">
+            <div class="feature-icon">
+                <i class="fas fa-graduation-cap"></i>
+            </div>
+            <h3>自我成长</h3>
+            <p>帮助您认识自己，促进个人发展</p>
+        </div>
+    </div>
+</section>
+
+<!-- 测试分类 -->
+<section class="categories-section" id="categories">
+    <h2 class="section-title">测试分类</h2>
+    <div class="categories-grid">
+        {% for category in categories %}
+        <div class="category-card">
+            <div class="category-header">
+                <h3>{{ category.name }}</h3>
+            </div>
+            <p class="category-description">{{ category.description }}</p>
+            <div class="category-stats">
+                {% set test_count = [] %}
+                {% for test in tests if test.category_id == category.id %}
+                    {% set _ = test_count.append(1) %}
+                {% endfor %}
+                <span><i class="fas fa-tasks"></i> {{ test_count|length }} 个测试</span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+<!-- 推荐测试 -->
+<section class="tests-section" id="featured-tests">
+    <div class="section-header">
+        <h2 class="section-title">热门心理测试</h2>
+        <p class="section-subtitle">选择您感兴趣的测试开始探索</p>
+    </div>
+
+    <div class="tests-grid">
+        {% for test in tests %}
+        <div class="test-card">
+            <div class="test-card-header">
+                <span class="test-category">{{ test.category_name }}</span>
+                {% if loop.index <= 3 %}
+                <span class="test-badge">热门</span>
+                {% endif %}
+            </div>
+            <div class="test-card-body">
+                <h3 class="test-title">{{ test.title }}</h3>
+                <p class="test-description">{{ test.description[:100] }}{% if test.description|length > 100 %}...{% endif %}</p>
+
+                <div class="test-meta">
+                    <div class="meta-item">
+                        <i class="fas fa-question-circle"></i>
+                        <span>{{ test.questions_count or 10 }} 个问题</span>
+                    </div>
+                    <div class="meta-item">
+                        <i class="fas fa-clock"></i>
+                        <span>约 {{ test.estimated_time or 5 }} 分钟</span>
+                    </div>
+                </div>
+
+                <div class="test-completions">
+                    <div class="progress">
+                        <div class="progress-bar" style="width: {{ (loop.index * 10) % 100 }}%"></div>
+                    </div>
+                    <span>{{ (loop.index * 10) % 100 }}% 完成率</span>
+                </div>
+            </div>
+            <div class="test-card-footer">
+                <a href="{{ url_for('take_test', test_id=test.id) }}" class="btn btn-test">
+                    开始测试 <i class="fas fa-arrow-right"></i>
+                </a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+<!-- 关于我们 -->
+<section class="about-section" id="about">
+    <div class="about-content">
+        <h2 class="section-title">关于我们</h2>
+        <div class="about-grid">
+            <div class="about-text">
+                <p>我们是一个专注于心理健康的团队，致力于通过科学的方法帮助人们更好地了解自己。</p>
+                <p>我们的测试基于心理学理论和研究，旨在提供有价值的自我认知工具。</p>
+                <div class="warning-box">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <div>
+                        <strong>重要声明：</strong>
+                        <p>本平台提供的测试结果仅供参考，不能替代专业的心理评估或医疗建议。如有需要，请寻求专业心理咨询师的帮助。</p>
+                    </div>
+                </div>
+            </div>
+            <div class="about-stats">
+                <div class="stat-item">
+                    <div class="stat-number">{{ tests|length }}+</div>
+                    <div class="stat-label">专业测试</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number">1000+</div>
+                    <div class="stat-label">用户参与</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number">98%</div>
+                    <div class="stat-label">用户满意度</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 开始测试CTA -->
+<section class="cta-section">
+    <div class="cta-content">
+        <h2>准备好开始自我探索之旅了吗？</h2>
+        <p>选择您感兴趣的心理测试，开始了解自己的第一步</p>
+        <a href="#featured-tests" class="btn btn-cta">
+            <i class="fas fa-play-circle"></i> 立即开始
+        </a>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // 平滑滚动
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+        anchor.addEventListener('click', function (e) {
+            e.preventDefault();
+            const targetId = this.getAttribute('href');
+            if (targetId === '#') return;
+
+            const targetElement = document.querySelector(targetId);
+            if (targetElement) {
+                window.scrollTo({
+                    top: targetElement.offsetTop - 80,
+                    behavior: 'smooth'
+                });
+            }
+        });
+    });
+
+    // 卡片悬停效果
+    const testCards = document.querySelectorAll('.test-card');
+    testCards.forEach(card => {
+        card.addEventListener('mouseenter', () => {
+            card.style.transform = 'translateY(-10px)';
+            card.style.boxShadow = '0 15px 30px rgba(102, 126, 234, 0.15)';
+        });
+        card.addEventListener('mouseleave', () => {
+            card.style.transform = 'translateY(0)';
+            card.style.boxShadow = '0 5px 15px rgba(0,0,0,0.1)';
+        });
+    });
+
+    // 特性卡片动画
+    const featureCards = document.querySelectorAll('.feature-card');
+    featureCards.forEach((card, index) => {
+        card.style.animationDelay = `${index * 0.1}s`;
+        card.classList.add('fade-in-up');
+    });
+
+    // 浮动动画增强
+    const floatingElement = document.querySelector('.floating-element');
+    if (floatingElement) {
+        setInterval(() => {
+            floatingElement.style.transform = `translateY(${Math.sin(Date.now() / 1000) * 10}px)`;
+        }, 50);
+    }
+
+    // 类别筛选功能
+    const categoryCards = document.querySelectorAll('.category-card');
+    categoryCards.forEach(card => {
+        card.addEventListener('click', function() {
+            const categoryName = this.querySelector('h3').textContent;
+            showCategoryTests(categoryName);
+        });
+    });
+
+    // 测试搜索功能
+    const searchInput = document.createElement('input');
+    searchInput.type = 'text';
+    searchInput.placeholder = '搜索测试...';
+    searchInput.className = 'search-input';
+    searchInput.style.cssText = `
+        padding: 0.75rem 1.5rem;
+        border: 2px solid #e9ecef;
+        border-radius: 50px;
+        width: 300px;
+        margin: 2rem auto;
+        display: block;
+        font-size: 1rem;
+        transition: all 0.3s;
+    `;
+
+    const testsSection = document.querySelector('.tests-section');
+    if (testsSection) {
+        testsSection.parentNode.insertBefore(searchInput, testsSection);
+
+        searchInput.addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase();
+            testCards.forEach(card => {
+                const title = card.querySelector('.test-title').textContent.toLowerCase();
+                const description = card.querySelector('.test-description').textContent.toLowerCase();
+                const category = card.querySelector('.test-category').textContent.toLowerCase();
+
+                if (title.includes(searchTerm) || description.includes(searchTerm) || category.includes(searchTerm)) {
+                    card.style.display = 'block';
+                    setTimeout(() => card.classList.add('fade-in'), 10);
+                } else {
+                    card.classList.remove('fade-in');
+                    setTimeout(() => card.style.display = 'none', 300);
+                }
+            });
+        });
+    }
+
+    // 滚动动画
+    const observerOptions = {
+        threshold: 0.1,
+        rootMargin: '0px 0px -50px 0px'
+    };
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('animated');
+            }
+        });
+    }, observerOptions);
+
+    // 观察所有需要动画的元素
+    document.querySelectorAll('.feature-card, .category-card, .test-card').forEach(el => {
+        observer.observe(el);
+    });
+
+    // 滚动到顶部按钮
+    const scrollToTopBtn = document.createElement('button');
+    scrollToTopBtn.innerHTML = '<i class="fas fa-chevron-up"></i>';
+    scrollToTopBtn.className = 'scroll-to-top';
+    scrollToTopBtn.style.cssText = `
+        position: fixed;
+        bottom: 30px;
+        right: 30px;
+        width: 50px;
+        height: 50px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        border-radius: 50%;
+        cursor: pointer;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.2rem;
+        box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        z-index: 1000;
+        transition: all 0.3s;
+    `;
+
+    document.body.appendChild(scrollToTopBtn);
+
+    scrollToTopBtn.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    window.addEventListener('scroll', () => {
+        if (window.scrollY > 500) {
+            scrollToTopBtn.style.display = 'flex';
+            scrollToTopBtn.classList.add('fade-in');
+        } else {
+            scrollToTopBtn.classList.remove('fade-in');
+            setTimeout(() => {
+                if (!scrollToTopBtn.classList.contains('fade-in')) {
+                    scrollToTopBtn.style.display = 'none';
+                }
+            }, 300);
+        }
+    });
+
+    // 打字机效果
+    const heroTitle = document.querySelector('.hero-title');
+    if (heroTitle) {
+        const text = heroTitle.textContent;
+        heroTitle.textContent = '';
+        let i = 0;
+
+        function typeWriter() {
+            if (i < text.length) {
+                heroTitle.textContent += text.charAt(i);
+                i++;
+                setTimeout(typeWriter, 50);
+            }
+        }
+
+        setTimeout(typeWriter, 1000);
+    }
+});
+</script>
+
+<style>
+/* 添加动画效果 */
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(30px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.fade-in-up {
+    animation: fadeInUp 0.6s ease-out forwards;
+    opacity: 0;
+}
+
+.fade-in {
+    animation: fadeIn 0.3s ease-out forwards;
+}
+
+.animated {
+    animation: fadeInUp 0.6s ease-out forwards;
+}
+
+.test-card {
+    transition: all 0.3s ease;
+}
+
+.search-input:focus {
+    outline: none;
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    transform: scale(1.02);
+}
+
+.scroll-to-top:hover {
+    transform: translateY(-5px) scale(1.1);
+    box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+}
+</style>
+{% endblock %}
